@@ -80,6 +80,66 @@ int main() {
     std::cout << "GPU Renderer: " << glGetString(GL_RENDERER) << std::endl;
     std::cout << "GL Version:   " << glGetString(GL_VERSION) << std::endl;
 
+
+////////////////////////////////////核心内容//////////////////////////////////////////
+    float vertices[] = {
+        0.5f, 0.5f, 0.0f,   // 右上角
+        0.5f, -0.5f, 0.0f,  // 右下角
+        -0.5f, -0.5f, 0.0f, // 左下角
+        -0.5f, 0.5f, 0.0f   // 左上角
+        };
+    unsigned int indices[] = {
+        0, 1, 3,
+        1, 2, 3
+    };
+
+    unsigned int VBO;
+    glCreateBuffers(1, &VBO); // 创建一个顶点缓冲对象
+    glNamedBufferData(VBO, sizeof(vertices), vertices, GL_STATIC_DRAW); // 将顶点数据上传到 GPU
+
+    unsigned int EBO;
+    glCreateBuffers(1, &EBO); // 创建一个元素缓冲对象
+    glNamedBufferData(EBO, sizeof(indices), indices, GL_STATIC_DRAW); // 将
+
+    const char* vertexSource = "#version 460 core\n"
+    "layout (location = 0) in vec3 aPos;\n" // 接收 0 号插槽的 3D 坐标
+    "void main() {\n"
+    "   gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);\n" // 强转为 4 维齐次坐标
+    "}\0";
+    const char* fragmentSource = "#version 460 core\n"
+    "out vec4 FragColor;\n" // 输出最终的颜色
+    "void main() {\n"
+    "   FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f);\n" // 纯橘黄色 (RGBA)
+    "}\0";
+    unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vertexShader, 1, &vertexSource, nullptr);
+    glCompileShader(vertexShader);
+    unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fragmentShader, 1, &fragmentSource, nullptr);
+    glCompileShader(fragmentShader);
+
+    unsigned int shaderProgram = glCreateProgram();
+    glAttachShader(shaderProgram, vertexShader);
+    glAttachShader(shaderProgram, fragmentShader);
+    glLinkProgram(shaderProgram);
+    glDeleteShader(vertexShader);
+    glDeleteShader(fragmentShader);
+
+    unsigned int VAO;
+    glCreateVertexArrays(1, &VAO);
+    glEnableVertexArrayAttrib(VAO,0);
+    glVertexArrayAttribFormat(VAO, 0, 3, GL_FLOAT, GL_FALSE, 0);
+    glVertexArrayAttribBinding(VAO, 0, 0);
+    glVertexArrayVertexBuffer(VAO, 0, VBO, 0, sizeof(float)*3);
+
+    glVertexArrayElementBuffer(VAO, EBO);
+
+
+
+
+
+
+
     // 7. 渲染循环 (Render Loop)
     while (!glfwWindowShouldClose(window)) {
         // 检测并处理键盘输入
@@ -88,6 +148,14 @@ int main() {
         // 渲染指令：设置清屏颜色（这次换个深邃的深蓝色），并执行清屏
         glClearColor(0.1f, 0.15f, 0.23f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+
+
+
+        glUseProgram(shaderProgram);
+        glBindVertexArray(VAO);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+
+
 
         // 交换颜色缓冲（双缓冲机制），并轮询系统事件（鼠标移动、键盘按下等）
         glfwSwapBuffers(window);
